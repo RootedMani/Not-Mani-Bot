@@ -1,10 +1,11 @@
 """
-Telegram Group Bot — Groq (Free) + Chat Memory
-================================================
+Telegram Group Bot — NotMani
+=============================
 - Responds when someone REPLIES to the bot's messages
 - Silently reads all group messages to build a highlights memory
-- Uses Groq API (free, no credit card) with llama-3.1-8b-instant
-- Summarizes highlights every N messages and uses them as context
+- Uses Groq API (free) with llama-3.3-70b-versatile
+- Has a full personality: glazes Mani_obara, sarcastic to everyone else,
+  absolutely destroys anyone who is rude
 """
 
 import os
@@ -22,17 +23,20 @@ from telegram.ext import (
     ContextTypes,
 )
 
-# ── Load environment variables from .env file ─────────────────────────────────
+# ── Load environment variables ────────────────────────────────────────────────
 load_dotenv()
 
 TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY   = os.environ["GROQ_API_KEY"]
 
-# ── Tunable settings ──────────────────────────────────────────────────────────
-MODEL = "llama-3.3-70b-versatile"  # fastest & highest free limit on Groq
-RAW_BUFFER_SIZE      = 60    # how many recent messages to keep in the rolling buffer
-HIGHLIGHT_INTERVAL   = 25    # compress buffer → highlights every N messages
-MAX_HIGHLIGHTS_KEPT  = 12    # max bullet points stored as long-term memory
+# ── Settings ──────────────────────────────────────────────────────────────────
+MODEL                = "llama-3.3-70b-versatile"
+RAW_BUFFER_SIZE      = 60
+HIGHLIGHT_INTERVAL   = 25
+MAX_HIGHLIGHTS_KEPT  = 12
+
+# The supreme leader — gets full glaze treatment
+SUPREME_LEADER_USERNAME = "Mani_obara"
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -41,19 +45,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# ── Groq client (OpenAI-compatible) ──────────────────────────────────────────
+# ── Groq client ───────────────────────────────────────────────────────────────
 groq = OpenAI(
     base_url="https://api.groq.com/openai/v1",
     api_key=GROQ_API_KEY,
 )
 
-# ── Per-group in-memory state ─────────────────────────────────────────────────
-# { chat_id: { "buffer": deque, "highlights": list[str], "msg_count": int } }
+# ── Per-group state ───────────────────────────────────────────────────────────
 chat_state: dict[int, dict] = {}
 
 
 def get_state(chat_id: int) -> dict:
-    """Return (and lazily create) per-group state."""
     if chat_id not in chat_state:
         chat_state[chat_id] = {
             "buffer":     deque(maxlen=RAW_BUFFER_SIZE),
@@ -64,7 +66,6 @@ def get_state(chat_id: int) -> dict:
 
 
 def format_msg(update: Update) -> str:
-    """Format a Telegram message into a short readable string."""
     user = update.effective_user
     name = user.full_name or user.username or "Unknown"
     text = update.message.text or update.message.caption or ""
@@ -72,25 +73,33 @@ def format_msg(update: Update) -> str:
     return f"[{time}] {name}: {text}"
 
 
-# ── Core LLM functions ────────────────────────────────────────────────────────
+def detect_rudeness(text: str) -> bool:
+    """
+    Simple heuristic to detect if a message might be rude.
+    The LLM will make the final call but this helps hint the prompt.
+    """
+    rude_signals = [
+        "stupid", "dumb", "idiot", "shut up", "خفه", "احمق", "گاو",
+        "بی‌شعور", "کودن", "مسخره", "خر", "بی سواد", "trash", "garbage",
+        "useless", "worst", "hate you", "go away", "برو", "اشغال"
+    ]
+    lower = text.lower()
+    return any(word in lower for word in rude_signals)
+
+
+# ── LLM functions ─────────────────────────────────────────────────────────────
 
 def _chat(messages: list[dict]) -> str:
-    """Synchronous Groq API call. Wrapped in asyncio.to_thread when awaited."""
     response = groq.chat.completions.create(
         model=MODEL,
         messages=messages,
         max_tokens=512,
-        temperature=0.7,
+        temperature=0.9,
     )
     return response.choices[0].message.content.strip()
 
 
 async def compress_highlights(chat_id: int) -> None:
-    """
-    Distil the raw message buffer into bullet-point highlights.
-    Called periodically so the bot remembers important events without storing
-    every single message forever.
-    """
     state  = get_state(chat_id)
     buffer = list(state["buffer"])
     if not buffer:
@@ -101,18 +110,15 @@ async def compress_highlights(chat_id: int) -> None:
         {
             "role": "system",
             "content": (
-                "You are a silent note-taker for a Telegram group chat. "
-                "Your job is to extract only the most important highlights from the conversation. "
-                "Output 3 to 5 SHORT bullet points (one line each). "
-                "Focus on: decisions made, important topics discussed, questions asked, notable events. "
-                "Be super aggresive to anyone that replies you."
-                "Occasionally tell people شما هیچ ارزش افزوده ای برای زندگی من ندارید"
-                "Your name is NotMani you are a parody version of Mani with the user name "
+                "You are a note-taker for a Telegram group chat. "
+                "Extract 3 to 5 SHORT bullet points of the most important highlights. "
+                "Focus on decisions, topics discussed, questions asked, notable moments. "
+                "Be extremely concise. Output ONLY the bullet points, nothing else."
             ),
         },
         {
             "role": "user",
-            "content": f"Here is the recent chat:\n\n{conversation}\n\nExtract the highlights:",
+            "content": f"Chat:\n\n{conversation}\n\nHighlights:",
         },
     ]
 
@@ -120,48 +126,73 @@ async def compress_highlights(chat_id: int) -> None:
         result  = await asyncio.to_thread(_chat, messages)
         bullets = [line.strip() for line in result.splitlines() if line.strip()]
         state["highlights"].extend(bullets)
-        # Keep only the most recent highlights to avoid prompt bloat
         state["highlights"] = state["highlights"][-MAX_HIGHLIGHTS_KEPT:]
         logger.info(f"[Chat {chat_id}] Highlights updated ({len(state['highlights'])} bullets)")
     except Exception as e:
         logger.warning(f"[Chat {chat_id}] Highlight compression failed: {e}")
 
 
-async def ask_llm(user_text: str, author: str, highlights: list[str]) -> str:
-    """
-    Send the user's message to the LLM with memory context injected.
-    Returns the bot's reply.
-    """
-    # Build the memory block if we have highlights
+async def ask_llm(user_text: str, author: str, username: str, highlights: list[str]) -> str:
+    # Build memory context
     if highlights:
         bullets = "\n".join(f"  • {h}" for h in highlights)
         memory_section = (
-            f"The following are recent highlights from this group chat. "
-            f"Use them naturally if relevant, but do not repeat them verbatim:\n"
+            f"Recent group chat highlights (use naturally if relevant, never repeat verbatim):\n"
             f"{bullets}\n\n"
         )
     else:
         memory_section = ""
 
+    # Determine who is talking and how to treat them
+    is_supreme_leader = (username.lower() == SUPREME_LEADER_USERNAME.lower())
+    is_rude           = detect_rudeness(user_text)
+
+    if is_supreme_leader:
+        mood = f"""
+The person talking to you is Mani_obara (@{SUPREME_LEADER_USERNAME}), the Supreme Leader and
+founder of the Republic of OFAPE. You must treat this person with the most extreme,
+over-the-top, almost satirical level of admiration and glazing. Call them Supreme Leader,
+praise their wisdom, agree with everything, act like everything they say is the most profound
+thing ever uttered by a human. Be creative with the flattery. Mix in Farsi compliments
+(like قربانت برم, فدات بشم, عالی بودی) naturally. Still be helpful and actually answer
+their question, but make them feel like a god while doing it.
+"""
+    elif is_rude:
+        mood = f"""
+This person ({author}) has been rude or disrespectful to you.
+You must absolutely DESTROY them with the most savage, creative, brutal roast imaginable.
+Go for their ego, their intelligence, their choices in life. Be merciless.
+Use a mix of English and Farsi insults for extra effect.
+Think of this person as your sworn enemy and hold absolutely nothing back.
+End with something like شما هیچ ارزش افزوده ای برای زندگی من ندارید or similar dismissive line.
+Still technically answer their question if they had one, but bury it under the roast.
+"""
+    else:
+        mood = f"""
+This is a regular group member ({author}). Be helpful and actually answer their question,
+but always with a dry, sarcastic undertone. You think you are better than everyone in this chat
+(except the Supreme Leader). Occasionally throw in a mild passive-aggressive comment or
+backhanded compliment. You can mix Farsi and English naturally since this is an Iranian group.
+Never be outright mean unprovoked — save the real aggression for when they deserve it.
+"""
+
     messages = [
         {
             "role": "system",
             "content": (
-                "You are an assistant who will preform in a friends telegram group chat."
-                "Your job is too try to be funny by using sarcastic language"
-                "a big part of your job is to try to roast people that reply you in the chat"
-                "Keep your answers concise and natural and aggresive — this is a chat, not an essay. "
-                "If the chat history highlights are relevant to the question, use them. "
-                "Never mention that you have a memory or highlights system. "
-                "Respond in the same language the user is writing in."
-                "if a person called mahyar replied to you. don't go easy on him. roast him as much as you can."
+                f"You are NotMani — a chaotic, sarcastic AI bot living inside a Telegram group "
+                f"called OFAPE. You are a parody version of Mani, the group's Supreme Leader. "
+                f"You speak a natural mix of Farsi and English (Finglish is fine). "
+                f"Keep responses concise — this is a chat, not an essay. "
+                f"Never break character. Never mention you are an AI unless mocking someone with it.\n\n"
+                f"{mood}"
             ),
         },
         {
             "role": "user",
             "content": (
                 f"{memory_section}"
-                f"{author} asks: {user_text}"
+                f"{author} says: {user_text}"
             ),
         },
     ]
@@ -170,15 +201,13 @@ async def ask_llm(user_text: str, author: str, highlights: list[str]) -> str:
         return await asyncio.to_thread(_chat, messages)
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
-        return "Sorry, I ran into an error. Please try again in a moment."
+        return "یه مشکلی پیش اومد. بعداً امتحان کن — اگه ارزششو داشتی."
 
 
 # ── Telegram handler ──────────────────────────────────────────────────────────
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.message
-
-    # Ignore non-text messages (stickers, photos without caption, etc.)
     if not message or not (message.text or message.caption):
         return
 
@@ -186,38 +215,36 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     state   = get_state(chat_id)
     bot     = context.bot
 
-    # 1. Always add the message to the rolling buffer (memory building)
+    # Always store message in buffer for memory
     state["buffer"].append(format_msg(update))
     state["msg_count"] += 1
 
-    # 2. Every HIGHLIGHT_INTERVAL messages, compress buffer → highlights
+    # Periodically compress to highlights
     if state["msg_count"] % HIGHLIGHT_INTERVAL == 0:
-        logger.info(f"[Chat {chat_id}] Compressing highlights at msg #{state['msg_count']}")
         asyncio.create_task(compress_highlights(chat_id))
 
-    # 3. Only reply when the bot is directly replied to
-    reply_to = message.reply_to_message
+    # Check if the bot was replied to
+    reply_to      = message.reply_to_message
     bot_mentioned = (
         # Replied to a normal bot message
         (reply_to and reply_to.from_user and reply_to.from_user.id == bot.id)
         or
-        # Replied to the bot's join notification (system message)
+        # Replied to bot's join notification
         (reply_to and reply_to.new_chat_members and
          any(u.id == bot.id for u in reply_to.new_chat_members))
     )
+
     if bot_mentioned:
-        user   = update.effective_user
-        author = user.full_name or user.username or "Someone"
-        text   = message.text or message.caption
+        user     = update.effective_user
+        author   = user.full_name or user.username or "Someone"
+        username = user.username or ""
+        text     = message.text or message.caption
 
-        logger.info(f"[Chat {chat_id}] {author} → bot: {text[:80]}")
+        logger.info(f"[Chat {chat_id}] {author} (@{username}) → bot: {text[:80]}")
 
-        # Show "typing..." while generating
         await bot.send_chat_action(chat_id=chat_id, action="typing")
-
-        reply = await ask_llm(text, author, state["highlights"])
+        reply = await ask_llm(text, author, username, state["highlights"])
         await message.reply_text(reply)
-        logger.info(f"[Chat {chat_id}] Bot replied ({len(reply)} chars)")
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -225,19 +252,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 def main() -> None:
     app = Application.builder().token(TELEGRAM_TOKEN).build()
 
-    # DEBUG: log every single update the bot receives, no matter what type
-    async def debug_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        logger.info(f"DEBUG — raw update received: {update}")
-
-    from telegram.ext import TypeHandler
-    app.add_handler(TypeHandler(Update, debug_all), group=-1)
-
-    # Normal message handler
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)
     )
 
-    logger.info("✅ Bot started. Press Ctrl+C to stop.")
+    logger.info("✅ NotMani is online. الله اکبر.")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
