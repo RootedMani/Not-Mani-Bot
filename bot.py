@@ -29,7 +29,7 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY   = os.environ["GROQ_API_KEY"]
 
 # ── Tunable settings ──────────────────────────────────────────────────────────
-MODEL                = "llama-3.1-8b-instant"  # fastest & highest free limit on Groq
+MODEL = "llama-3.3-70b-versatile"  # fastest & highest free limit on Groq
 RAW_BUFFER_SIZE      = 60    # how many recent messages to keep in the rolling buffer
 HIGHLIGHT_INTERVAL   = 25    # compress buffer → highlights every N messages
 MAX_HIGHLIGHTS_KEPT  = 12    # max bullet points stored as long-term memory
