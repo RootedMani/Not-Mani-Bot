@@ -192,7 +192,15 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
     # 3. Only reply when the bot is directly replied to
     reply_to = message.reply_to_message
-    if reply_to and reply_to.from_user and reply_to.from_user.id == bot.id:
+    bot_mentioned = (
+        # Replied to a normal bot message
+        (reply_to and reply_to.from_user and reply_to.from_user.id == bot.id)
+        or
+        # Replied to the bot's join notification (system message)
+        (reply_to and reply_to.new_chat_members and
+         any(u.id == bot.id for u in reply_to.new_chat_members))
+    )
+    if bot_mentioned:
         user   = update.effective_user
         author = user.full_name or user.username or "Someone"
         text   = message.text or message.caption
