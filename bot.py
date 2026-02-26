@@ -30,7 +30,7 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY   = os.environ["GROQ_API_KEY"]
 
 # ── Settings ──────────────────────────────────────────────────────────────────
-MODEL                = "llama-3.3-70b-versatile"
+MODEL                = "deepseek-r1-distill-llama-70b"
 RAW_BUFFER_SIZE      = 60
 HIGHLIGHT_INTERVAL   = 25
 MAX_HIGHLIGHTS_KEPT  = 12
