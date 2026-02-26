@@ -212,7 +212,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 def main() -> None:
     app = Application.builder().token(TELEGRAM_TOKEN).build()
 
-    # Handle all text messages (groups + private chats)
+    # DEBUG: log every single update the bot receives, no matter what type
+    async def debug_all(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        logger.info(f"DEBUG — raw update received: {update}")
+
+    from telegram.ext import TypeHandler
+    app.add_handler(TypeHandler(Update, debug_all), group=-1)
+
+    # Normal message handler
     app.add_handler(
         MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message)
     )
