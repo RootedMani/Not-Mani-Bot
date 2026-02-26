@@ -30,7 +30,8 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY   = os.environ["GROQ_API_KEY"]
 
 # ── Settings ──────────────────────────────────────────────────────────────────
-MODEL = "llama-3.3-70b-versatile"
+MODEL                = "deepseek-r1-distill-llama-70b"
+FALLBACK_MODEL       = "llama-3.3-70b-versatile"
 RAW_BUFFER_SIZE      = 60
 HIGHLIGHT_INTERVAL   = 25
 MAX_HIGHLIGHTS_KEPT  = 12
@@ -90,13 +91,21 @@ def detect_rudeness(text: str) -> bool:
 # ── LLM functions ─────────────────────────────────────────────────────────────
 
 def _chat(messages: list[dict]) -> str:
-    response = groq.chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        max_tokens=512,
-        temperature=0.9,
-    )
-    return response.choices[0].message.content.strip()
+    # Try primary model first, fall back to backup if unavailable
+    for attempt_model in [MODEL, FALLBACK_MODEL]:
+        try:
+            response = groq.chat.completions.create(
+                model=attempt_model,
+                messages=messages,
+                max_tokens=512,
+                temperature=0.9,
+            )
+            return response.choices[0].message.content.strip()
+        except Exception as e:
+            if attempt_model == MODEL:
+                logger.warning(f"Primary model {MODEL} failed: {e} — trying fallback")
+            else:
+                raise
 
 
 async def compress_highlights(chat_id: int) -> None:
@@ -193,7 +202,12 @@ Think of every message from this person as a personal inconvenience to you.
             "content": (
                 f"You are NotMani — a chaotic, sarcastic AI bot living inside a Telegram group "
                 f"called OFAPE. You are a parody version of Mani, the group's Supreme Leader. "
-                f"You speak a natural mix of Farsi and English (Finglish is fine). "
+                f"LANGUAGE RULES (extremely important, never break these): "
+                f"1. Your primary language is FARSI (Persian). Always respond mostly in Farsi. "
+                f"2. You can mix in some English words or phrases naturally (Finglish style). "
+                f"3. NEVER use Chinese, Arabic, or any other language. Not even one word. "
+                f"4. If the user writes in English, still respond in Farsi with some English mixed in. "
+                f"5. Finglish examples: 'خب بابا', 'seriously؟', 'والا چیکار کنم', 'بیخود نگو'. "
                 f"Keep responses concise — this is a chat, not an essay. "
                 f"Never break character. Never mention you are an AI unless mocking someone with it.\n\n"
                 f"{mood}"
@@ -212,7 +226,7 @@ Think of every message from this person as a personal inconvenience to you.
         return await asyncio.to_thread(_chat, messages)
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
-        return "عشق به رهبر جمهوری اوفاپه باعث شده که از دسترس خارج بشم. کمی بعد دوباره امتحان کنید."
+        return "خوابم میاد حال جواب دادن ندارم بعدا پیام بده."
 
 
 # ── Telegram handler ──────────────────────────────────────────────────────────
