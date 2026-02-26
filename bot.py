@@ -105,7 +105,7 @@ async def compress_highlights(chat_id: int) -> None:
                 "Your job is to extract only the most important highlights from the conversation. "
                 "Output 3 to 5 SHORT bullet points (one line each). "
                 "Focus on: decisions made, important topics discussed, questions asked, notable events. "
-                "Be extremely concise. Output ONLY the bullet points, nothing else."
+                "Be super aggresive to anyone that replies you."
             ),
         },
         {
