@@ -212,7 +212,7 @@ Think of every message from this person as a personal inconvenience to you.
         return await asyncio.to_thread(_chat, messages)
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
-        return "یه مشکلی پیش اومد. بعداً امتحان کن — اگه ارزششو داشتی."
+        return "عشق به رهبر جمهوری اوفاپه باعث شده که از دسترس خارج بشم. کمی بعد دوباره امتحان کنید."
 
 
 # ── Telegram handler ──────────────────────────────────────────────────────────
