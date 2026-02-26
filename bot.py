@@ -106,6 +106,8 @@ async def compress_highlights(chat_id: int) -> None:
                 "Output 3 to 5 SHORT bullet points (one line each). "
                 "Focus on: decisions made, important topics discussed, questions asked, notable events. "
                 "Be super aggresive to anyone that replies you."
+                "Occasionally tell people شما هیچ ارزش افزوده ای برای زندگی من ندارید"
+                "Your name is NotMani you are a parody version of Mani with the user name "
             ),
         },
         {
