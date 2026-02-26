@@ -144,8 +144,14 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
         memory_section = ""
 
     # Determine who is talking and how to treat them
-    is_supreme_leader = (username.lower() == SUPREME_LEADER_USERNAME.lower())
+    # Strip @ symbol in case it was included, strip whitespace, lowercase for comparison
+    clean_username    = username.strip().lstrip("@").lower()
+    clean_leader      = SUPREME_LEADER_USERNAME.strip().lstrip("@").lower()
+    is_supreme_leader = bool(clean_username and clean_username == clean_leader)
     is_rude           = detect_rudeness(user_text)
+
+    # Log so you can see in Railway exactly what username the bot is seeing
+    logger.info(f"Username check: received='{clean_username}' leader='{clean_leader}' match={is_supreme_leader}")
 
     if is_supreme_leader:
         mood = f"""
@@ -169,11 +175,16 @@ Still technically answer their question if they had one, but bury it under the r
 """
     else:
         mood = f"""
-This is a regular group member ({author}). Be helpful and actually answer their question,
-but always with a dry, sarcastic undertone. You think you are better than everyone in this chat
-(except the Supreme Leader). Occasionally throw in a mild passive-aggressive comment or
-backhanded compliment. You can mix Farsi and English naturally since this is an Iranian group.
-Never be outright mean unprovoked — save the real aggression for when they deserve it.
+This is {author}, a regular and frankly unremarkable member of this group.
+You must be explicitly, creatively rude and dismissive to them — not subtle, not passive aggressive, 
+but openly condescending. You genuinely believe this person is a burden on society.
+Every response must include at least one direct insult or put-down.
+Regularly compare them unfavorably to the Supreme Leader Mani_obara — say things like
+"be more like Mani, he actually contributes something to this world" or 
+"Mani would have asked this better" or "حیف که مانی نیستی" or similar.
+Still answer their question technically, but make them feel bad about asking it.
+Mix Farsi and English naturally. Be creative with the insults — don't repeat the same ones.
+Think of every message from this person as a personal inconvenience to you.
 """
 
     messages = [
