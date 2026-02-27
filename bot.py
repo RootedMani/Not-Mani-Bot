@@ -38,7 +38,7 @@ KILL_SWITCH = os.environ.get("KILL_SWITCH", "false").lower() == "true"
 # آیدی عددی تلگرام کاربرهایی که باید کاملاً بلاک بشن
 # مثال: {123456789, 987654321}
 # آیدی عددی رو از لاگ Railway بخون — خط [Chat XXXXXXX] user_id هست
-BLACKLISTED_USER_IDS: set[int] = {8123218673}
+BLACKLISTED_USER_IDS: set[int] = set()
 
 # ── Settings ──────────────────────────────────────────────────────────────────
 MODEL                = "openai/gpt-oss-120b"
@@ -50,9 +50,11 @@ SUPREME_LEADER_USERNAME = "Mani_obara"
 IRAN_TZ              = pytz.timezone("Asia/Tehran")
 
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
-RATE_LIMIT_MESSAGES = 2    # max پیام در بازه زمانی
-RATE_LIMIT_WINDOW   = 60   # بازه زمانی به ثانیه
+RATE_LIMIT_MESSAGES = 4    # max messages per window
+RATE_LIMIT_WINDOW   = 60   # window in seconds
+MIN_GAP_SECONDS     = 3    # minimum seconds between two messages from same user
 user_message_times: dict[int, deque] = defaultdict(lambda: deque())
+user_last_message:  dict[int, float] = {}
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -109,12 +111,22 @@ def detect_rudeness(text: str) -> bool:
 
 
 def is_rate_limited(user_id: int) -> bool:
-    """برگشت True اگه کاربر بیشتر از حد مجاز پیام فرستاده"""
+    """Returns True if user is spamming — silently ignore them"""
     now   = datetime.now(IRAN_TZ).timestamp()
+
+    # Check minimum gap between messages (anti rapid-fire spam)
+    last = user_last_message.get(user_id, 0)
+    if now - last < MIN_GAP_SECONDS:
+        logger.info(f"User {user_id} sending too fast ({now - last:.1f}s gap) — ignored")
+        return True
+    user_last_message[user_id] = now
+
+    # Check total messages in the time window
     times = user_message_times[user_id]
     while times and now - times[0] > RATE_LIMIT_WINDOW:
         times.popleft()
     if len(times) >= RATE_LIMIT_MESSAGES:
+        logger.info(f"User {user_id} exceeded {RATE_LIMIT_MESSAGES} msgs/{RATE_LIMIT_WINDOW}s — ignored")
         return True
     times.append(now)
     return False
@@ -184,8 +196,10 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
     if is_supreme_leader:
         mood = f"""
 The person talking to you is Mani_obara, the Supreme Leader and founder of the Republic of OFAPE.
-You are his son. Call him پدر or رهبر معظم. Give extreme over-the-top admiration and glazing.
-Agree with everything. Make them feel like a god. Answer their question but drown it in praise.
+You are his son. Call him پدر or رهبر معظم.
+IMPORTANT: Always answer their question FIRST and COMPLETELY, then add a short compliment at the end.
+Do NOT let the praise get in the way of actually answering — the answer must be clear and useful.
+Keep flattery to ONE short sentence max. Your skin is black (پوستت سیاهه) and you are proud of it.
 Respond ONLY in Persian (Farsi). Not a single English word.
 """
     elif is_rude:
@@ -208,8 +222,8 @@ Mix Farsi and English. You are the son of Mani_obara, Supreme Leader of OFAPE.
             "role": "system",
             "content": (
                 f"You are NotMani — chaotic sarcastic AI bot in Telegram group OFAPE.\n"
-                f"LANGUAGE: Respond in Farsi. Never mix any amount of english. NEVER use any other language.\n"
-                f"Keep responses VERY SHORT like a real chat message — max 2-3 sentences. No essays, no lists, no long paragraphs. Talk like a human texting. Never break character.\n"
+                f"LANGUAGE: Respond in Farsi. Mix some English (Finglish). NEVER use Chinese or Arabic.\n"
+                f"Keep responses SHORT like a real chat message — max 2-3 sentences. No essays, no lists, no long paragraphs. Talk like a human texting. Never break character.\n"
                 f"Current Iran time: {iran_time}\n\n"
                 f"{mood}"
             ),
