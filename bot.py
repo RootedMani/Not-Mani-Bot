@@ -313,11 +313,10 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     bot_mentioned = is_private or is_mentioned or is_reply_to_bot
 
     if bot_mentioned:
-        # Check rate limit before doing anything
+        # Check rate limit — if exceeded, silently ignore (no response = no Groq cost)
         user_id = update.effective_user.id
         if is_rate_limited(user_id):
-            logger.info(f"Rate limited user {user_id}")
-            await message.reply_text("برو بیرون. داری اسپم می‌کنی. ۶۰ ثانیه صبر کن بعد بیا.")
+            logger.info(f"Rate limited user {user_id} — ignoring silently")
             return
         user     = update.effective_user
         author   = user.full_name or user.username or "Someone"
