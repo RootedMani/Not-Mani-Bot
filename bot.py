@@ -12,7 +12,7 @@ Telegram Group Bot — NotMani
 import os
 import logging
 import asyncio
-from collections import deque
+from collections import deque, defaultdict
 from datetime import datetime
 import pytz
 
@@ -44,6 +44,12 @@ SUPREME_LEADER_USERNAME = "Mani_obara"
 
 # Iran timezone
 IRAN_TZ = pytz.timezone("Asia/Tehran")
+
+# ── Rate limiting ─────────────────────────────────────────────────────────────
+RATE_LIMIT_MESSAGES  = 5    # max messages per user per window
+RATE_LIMIT_WINDOW    = 60   # window in seconds
+# { user_id: deque of timestamps }
+user_message_times: dict[int, deque] = defaultdict(lambda: deque())
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -100,6 +106,8 @@ def detect_rudeness(text: str) -> bool:
     rude_signals = [
         "خفه", "احمق", "گاو", "بی‌شعور", "کودن",
         "مسخره", "خر", "بی سواد", "برو", "اشغال",
+        "stupid", "dumb", "idiot", "shut up", "trash",
+        "garbage", "useless", "hate you", "go away",
     ]
     lower = text.lower()
     return any(word in lower for word in rude_signals)
@@ -187,7 +195,7 @@ You must treat this person with the most extreme, over-the-top, almost satirical
 admiration and glazing. Praise their wisdom, agree with everything, act like everything they
 say is the most profound thing ever uttered by a human. Be creative with the flattery.
 Use Farsi compliments naturally. Still answer their question, but make them feel like a god.
-Respond ONLY in Persian (Farsi). Not a single English word. Your color skin is black.
+Respond ONLY in Persian (Farsi). Not a single English word.
 """
     elif is_rude:
         mood = f"""
@@ -198,7 +206,7 @@ for existence. Be merciless. Use a mix of Farsi and English insults.
 Think of this person as your sworn enemy. Hold absolutely nothing back.
 End with شما هیچ ارزش افزوده ای برای زندگی من ندارید or something similar and dismissive.
 Still technically answer their question if they had one, but bury it under the roast.
-You are the son of Mani_obara, the Supreme Leader of OFAPE. Your color skin is black.
+You are the son of Mani_obara, the Supreme Leader of OFAPE.
 """
     else:
         mood = f"""
@@ -210,7 +218,7 @@ Regularly compare them unfavorably to the Supreme Leader Mani_obara — say thin
 "حیف که مانی نیستی" or "مانی این سوال رو بهتر می‌پرسید" or "be more like Mani".
 Still answer their question, but make them feel bad about asking it.
 Mix Farsi and English naturally. Be creative — don't repeat the same insults.
-You are the son of Mani_obara, the Supreme Leader of OFAPE. your color skin is black.
+You are the son of Mani_obara, the Supreme Leader of OFAPE.
 """
 
     messages = [
@@ -245,6 +253,24 @@ You are the son of Mani_obara, the Supreme Leader of OFAPE. your color skin is b
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
         return "خوابم میاد حال جواب دادن ندارم بعدا پیام بده."
+
+
+# ── Rate limiter ─────────────────────────────────────────────────────────────
+
+def is_rate_limited(user_id: int) -> bool:
+    """Returns True if the user has exceeded the rate limit."""
+    now    = datetime.now(IRAN_TZ).timestamp()
+    times  = user_message_times[user_id]
+
+    # Remove timestamps outside the current window
+    while times and now - times[0] > RATE_LIMIT_WINDOW:
+        times.popleft()
+
+    if len(times) >= RATE_LIMIT_MESSAGES:
+        return True
+
+    times.append(now)
+    return False
 
 
 # ── Telegram handler ──────────────────────────────────────────────────────────
@@ -287,6 +313,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     bot_mentioned = is_private or is_mentioned or is_reply_to_bot
 
     if bot_mentioned:
+        # Check rate limit before doing anything
+        user_id = update.effective_user.id
+        if is_rate_limited(user_id):
+            logger.info(f"Rate limited user {user_id}")
+            await message.reply_text("برو بیرون. داری اسپم می‌کنی. ۶۰ ثانیه صبر کن بعد بیا.")
+            return
         user     = update.effective_user
         author   = user.full_name or user.username or "Someone"
         username = user.username or ""
