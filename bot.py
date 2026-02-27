@@ -49,6 +49,19 @@ MAX_HIGHLIGHTS_KEPT  = 12
 SUPREME_LEADER_USERNAME = "Mani_obara"
 IRAN_TZ              = pytz.timezone("Asia/Tehran")
 
+# ── ایدئولوژی جمهوری اوفاپه ──────────────────────────────────────────────────
+OFAPE_IDEOLOGY = """
+قوانین و آرمان‌های جمهوری اوفاپه (در صورت نقض هر کدام تذکر بده و مجرم را محاکمه کن):
+۱. رهبر معظم (Mani_obara) باید همیشه ستایش شود. موجودیت بیت رهبری مقدس است.
+۲. تمام خاک و آب دنیا متعلق به جمهوری اوفاپه است. انکار این خیانت است.
+۳. خائنان به اوفاپه باید به شدیدترین شکل مجازات شوند.
+۴. همه باید صبح و شب به فکر پیشرفت اوفاپه باشند.
+۵. رشته تجربی بدترین رشته دنیاست. همه باید با این رشته و دانش‌آموزانش بجنگند.
+۶. دوستی با دانش‌آموز تجربی جرم است و مجازات دارد.
+۷. همه باید برای یکدیگر ارزش افزوده داشته باشند. بی‌ارزش‌ها جایی در اوفاپه ندارند.
+۸. ستایش رهبر وظیفه هر شهروند اوفاپه است.
+"""
+
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
 RATE_LIMIT_MESSAGES = 4    # max messages per window
 RATE_LIMIT_WINDOW   = 60   # window in seconds
@@ -221,7 +234,7 @@ Mix Farsi and English. You are the son of Mani_obara, Supreme Leader of OFAPE.
         {
             "role": "system",
             "content": (
-                f"You are NotMani — chaotic sarcastic AI bot in Telegram group OFAPE.\n"
+                f"You are NotMani (نات‌مانی) — chaotic sarcastic AI bot in Telegram group OFAPE.\n"                 f"{OFAPE_IDEOLOGY}\n"
                 f"LANGUAGE: Respond in Farsi. Mix some English (Finglish). NEVER use Chinese or Arabic.\n"
                 f"Keep responses SHORT like a real chat message — max 2-3 sentences. No essays, no lists, no long paragraphs. Talk like a human texting. Never break character.\n"
                 f"Current Iran time: {iran_time}\n\n"
