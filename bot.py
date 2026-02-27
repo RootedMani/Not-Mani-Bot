@@ -50,7 +50,7 @@ SUPREME_LEADER_USERNAME = "Mani_obara"
 IRAN_TZ              = pytz.timezone("Asia/Tehran")
 
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
-RATE_LIMIT_MESSAGES = 4    # max پیام در بازه زمانی
+RATE_LIMIT_MESSAGES = 2    # max پیام در بازه زمانی
 RATE_LIMIT_WINDOW   = 60   # بازه زمانی به ثانیه
 user_message_times: dict[int, deque] = defaultdict(lambda: deque())
 
