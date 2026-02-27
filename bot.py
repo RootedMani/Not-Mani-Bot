@@ -38,7 +38,7 @@ KILL_SWITCH = os.environ.get("KILL_SWITCH", "false").lower() == "true"
 # آیدی عددی تلگرام کاربرهایی که باید کاملاً بلاک بشن
 # مثال: {123456789, 987654321}
 # آیدی عددی رو از لاگ Railway بخون — خط [Chat XXXXXXX] user_id هست
-BLACKLISTED_USER_IDS: set[int] = set()
+BLACKLISTED_USER_IDS: set[int] = {8123218673}
 
 # ── Settings ──────────────────────────────────────────────────────────────────
 MODEL                = "openai/gpt-oss-120b"
