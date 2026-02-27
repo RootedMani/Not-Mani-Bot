@@ -128,7 +128,7 @@ def _chat(messages: list[dict]) -> str:
             response = groq.chat.completions.create(
                 model=attempt_model,
                 messages=messages,
-                max_tokens=512,
+                max_tokens=2048,
                 temperature=0.9,
             )
             return response.choices[0].message.content.strip()
@@ -209,7 +209,7 @@ Mix Farsi and English. You are the son of Mani_obara, Supreme Leader of OFAPE.
             "content": (
                 f"You are NotMani — chaotic sarcastic AI bot in Telegram group OFAPE.\n"
                 f"LANGUAGE: Respond in Farsi. Mix some English (Finglish). NEVER use Chinese or Arabic.\n"
-                f"Keep responses concise. Never break character.\n"
+                f"Keep responses SHORT like a real chat message — max 2-3 sentences. No essays, no lists, no long paragraphs. Talk like a human texting. Never break character.\n"
                 f"Current Iran time: {iran_time}\n\n"
                 f"{mood}"
             ),
