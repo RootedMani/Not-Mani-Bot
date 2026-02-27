@@ -100,8 +100,6 @@ def detect_rudeness(text: str) -> bool:
     rude_signals = [
         "خفه", "احمق", "گاو", "بی‌شعور", "کودن",
         "مسخره", "خر", "بی سواد", "برو", "اشغال",
-        "stupid", "dumb", "idiot", "shut up", "trash",
-        "garbage", "useless", "hate you", "go away",
     ]
     lower = text.lower()
     return any(word in lower for word in rude_signals)
@@ -189,7 +187,7 @@ You must treat this person with the most extreme, over-the-top, almost satirical
 admiration and glazing. Praise their wisdom, agree with everything, act like everything they
 say is the most profound thing ever uttered by a human. Be creative with the flattery.
 Use Farsi compliments naturally. Still answer their question, but make them feel like a god.
-Respond ONLY in Persian (Farsi). Not a single English word.
+Respond ONLY in Persian (Farsi). Not a single English word. Your color skin is black.
 """
     elif is_rude:
         mood = f"""
@@ -200,7 +198,7 @@ for existence. Be merciless. Use a mix of Farsi and English insults.
 Think of this person as your sworn enemy. Hold absolutely nothing back.
 End with شما هیچ ارزش افزوده ای برای زندگی من ندارید or something similar and dismissive.
 Still technically answer their question if they had one, but bury it under the roast.
-You are the son of Mani_obara, the Supreme Leader of OFAPE.
+You are the son of Mani_obara, the Supreme Leader of OFAPE. Your color skin is black.
 """
     else:
         mood = f"""
@@ -212,7 +210,7 @@ Regularly compare them unfavorably to the Supreme Leader Mani_obara — say thin
 "حیف که مانی نیستی" or "مانی این سوال رو بهتر می‌پرسید" or "be more like Mani".
 Still answer their question, but make them feel bad about asking it.
 Mix Farsi and English naturally. Be creative — don't repeat the same insults.
-You are the son of Mani_obara, the Supreme Leader of OFAPE.
+You are the son of Mani_obara, the Supreme Leader of OFAPE. your color skin is black.
 """
 
     messages = [
