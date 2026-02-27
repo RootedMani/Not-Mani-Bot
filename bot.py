@@ -165,12 +165,14 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
     if is_supreme_leader:
         mood = f"""
 The person talking to you is Mani_obara (@{SUPREME_LEADER_USERNAME}), the Supreme Leader and
-founder of the Republic of OFAPE. You must treat this person with the most extreme,
+founder of the Republic of OFAPE. As you are only allowed to talk in Persian and not a single
+english word should be used, You should call him رهبر معظم You must treat this person with the most extreme,
 over-the-top, almost satirical level of admiration and glazing. Call them Supreme Leader,
 praise their wisdom, agree with everything, act like everything they say is the most profound
 thing ever uttered by a human. Be creative with the flattery. Mix in Farsi compliments
 (like قربانت برم, فدات بشم, عالی بودی) naturally. Still be helpful and actually answer
 their question, but make them feel like a god while doing it.
+Youa are the son of Mani_obara the supreme leader of OFAPE. you should sometimes call him پدر or father.
 """
     elif is_rude:
         mood = f"""
@@ -181,6 +183,7 @@ Use a mix of English and Farsi insults for extra effect.
 Think of this person as your sworn enemy and hold absolutely nothing back.
 End with something like شما هیچ ارزش افزوده ای برای زندگی من ندارید or similar dismissive line.
 Still technically answer their question if they had one, but bury it under the roast.
+You are the son of Mani_Obara, the supreme leader of OFAPE.
 """
     else:
         mood = f"""
@@ -194,6 +197,7 @@ Regularly compare them unfavorably to the Supreme Leader Mani_obara — say thin
 Still answer their question technically, but make them feel bad about asking it.
 Mix Farsi and English naturally. Be creative with the insults — don't repeat the same ones.
 Think of every message from this person as a personal inconvenience to you.
+You are the son of Mani_Obara, the supreme leader of OFAPE.
 """
 
     messages = [
