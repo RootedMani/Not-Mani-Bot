@@ -268,16 +268,25 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if state["msg_count"] % HIGHLIGHT_INTERVAL == 0:
         asyncio.create_task(compress_highlights(chat_id))
 
-    # Check if the bot was replied to
+    # Check all the ways the bot can be triggered
     reply_to      = message.reply_to_message
-    bot_mentioned = (
+    text_content  = message.text or message.caption or ""
+    is_private    = update.effective_chat.type == "private"
+    is_mentioned  = any(
+        entity.type == "mention" and
+        text_content[entity.offset:entity.offset + entity.length].lstrip("@").lower() == bot.username.lower()
+        for entity in (message.entities or [])
+    )
+    is_reply_to_bot = (
         # Replied to a normal bot message
         (reply_to and reply_to.from_user and reply_to.from_user.id == bot.id)
         or
-        # Replied to bot's join notification
+        # Replied to bot join notification
         (reply_to and reply_to.new_chat_members and
          any(u.id == bot.id for u in reply_to.new_chat_members))
     )
+
+    bot_mentioned = is_private or is_mentioned or is_reply_to_bot
 
     if bot_mentioned:
         user     = update.effective_user
