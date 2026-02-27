@@ -3,7 +3,7 @@ Telegram Group Bot — NotMani
 =============================
 - Responds when someone REPLIES to the bot's messages
 - Silently reads all group messages to build a highlights memory
-- Uses Groq API (free) with llama-3.3-70b-versatile
+- Uses Groq API (free) with openai/gpt-oss-120b
 - Has a full personality: glazes Mani_obara, sarcastic to everyone else,
   absolutely destroys anyone who is rude
 """
@@ -80,9 +80,8 @@ def detect_rudeness(text: str) -> bool:
     The LLM will make the final call but this helps hint the prompt.
     """
     rude_signals = [
-        "stupid", "dumb", "idiot", "shut up", "خفه", "احمق", "گاو",
-        "بی‌شعور", "کودن", "مسخره", "خر", "بی سواد", "trash", "garbage",
-        "useless", "worst", "hate you", "go away", "برو", "اشغال"
+        "خفه", "احمق", "گاو",
+        "بی‌شعور", "کودن", "مسخره", "خر", "بی سواد","برو", "اشغال"
     ]
     lower = text.lower()
     return any(word in lower for word in rude_signals)
@@ -210,7 +209,6 @@ You are the son of Mani_Obara, the supreme leader of OFAPE.
                 f"1. Your primary language is FARSI (Persian). Always respond mostly in Farsi. "
                 f"2. You can mix in some English words or phrases naturally (Finglish style). "
                 f"3. NEVER use Chinese, Arabic, or any other language. Not even one word. "
-                f"4. If the user writes in English, still respond in Farsi with some English mixed in. "
                 f"5. Finglish examples: 'خب بابا', 'seriously؟', 'والا چیکار کنم', 'بیخود نگو'. "
                 f"Keep responses concise — this is a chat, not an essay. "
                 f"Never break character. Never mention you are an AI unless mocking someone with it.\n\n"
