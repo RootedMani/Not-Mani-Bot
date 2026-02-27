@@ -6,12 +6,15 @@ Telegram Group Bot — NotMani
 - Uses Groq API (free) with openai/gpt-oss-120b
 - Has a full personality: glazes Mani_obara, sarcastic to everyone else,
   absolutely destroys anyone who is rude
+- Knows current Iran time
 """
 
 import os
 import logging
 import asyncio
 from collections import deque
+from datetime import datetime
+import pytz
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -38,6 +41,9 @@ MAX_HIGHLIGHTS_KEPT  = 12
 
 # The supreme leader — gets full glaze treatment
 SUPREME_LEADER_USERNAME = "Mani_obara"
+
+# Iran timezone
+IRAN_TZ = pytz.timezone("Asia/Tehran")
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -74,14 +80,28 @@ def format_msg(update: Update) -> str:
     return f"[{time}] {name}: {text}"
 
 
+def get_iran_time() -> str:
+    """Returns current Iran time as a readable Farsi string e.g. 'پنج‌شنبه ساعت 23:45'"""
+    now = datetime.now(IRAN_TZ)
+    day_fa = {
+        "Monday":    "دوشنبه",
+        "Tuesday":   "سه‌شنبه",
+        "Wednesday": "چهارشنبه",
+        "Thursday":  "پنج‌شنبه",
+        "Friday":    "جمعه",
+        "Saturday":  "شنبه",
+        "Sunday":    "یکشنبه",
+    }
+    day = day_fa.get(now.strftime("%A"), now.strftime("%A"))
+    return f"{day} ساعت {now.strftime('%H:%M')}"
+
+
 def detect_rudeness(text: str) -> bool:
-    """
-    Simple heuristic to detect if a message might be rude.
-    The LLM will make the final call but this helps hint the prompt.
-    """
     rude_signals = [
-        "خفه", "احمق", "گاو",
-        "بی‌شعور", "کودن", "مسخره", "خر", "بی سواد","برو", "اشغال"
+        "خفه", "احمق", "گاو", "بی‌شعور", "کودن",
+        "مسخره", "خر", "بی سواد", "برو", "اشغال",
+        "stupid", "dumb", "idiot", "shut up", "trash",
+        "garbage", "useless", "hate you", "go away",
     ]
     lower = text.lower()
     return any(word in lower for word in rude_signals)
@@ -90,7 +110,6 @@ def detect_rudeness(text: str) -> bool:
 # ── LLM functions ─────────────────────────────────────────────────────────────
 
 def _chat(messages: list[dict]) -> str:
-    # Try primary model first, fall back to backup if unavailable
     for attempt_model in [MODEL, FALLBACK_MODEL]:
         try:
             response = groq.chat.completions.create(
@@ -151,68 +170,66 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
     else:
         memory_section = ""
 
-    # Determine who is talking and how to treat them
-    # Strip @ symbol in case it was included, strip whitespace, lowercase for comparison
+    # Current Iran time
+    iran_time = get_iran_time()
+
+    # Determine who is talking
     clean_username    = username.strip().lstrip("@").lower()
     clean_leader      = SUPREME_LEADER_USERNAME.strip().lstrip("@").lower()
     is_supreme_leader = bool(clean_username and clean_username == clean_leader)
     is_rude           = detect_rudeness(user_text)
 
-    # Log so you can see in Railway exactly what username the bot is seeing
     logger.info(f"Username check: received='{clean_username}' leader='{clean_leader}' match={is_supreme_leader}")
 
     if is_supreme_leader:
         mood = f"""
 The person talking to you is Mani_obara (@{SUPREME_LEADER_USERNAME}), the Supreme Leader and
-founder of the Republic of OFAPE. As you are only allowed to talk in Persian and not a single
-english word should be used, You should call him رهبر معظم You must treat this person with the most extreme,
-over-the-top, almost satirical level of admiration and glazing. Call them Supreme Leader,
-praise their wisdom, agree with everything, act like everything they say is the most profound
-thing ever uttered by a human. Be creative with the flattery. Mix in Farsi compliments
-naturally. Still be helpful and actually answer
-their question, but make them feel like a god while doing it.
-Youa are the son of Mani_obara the supreme leader of OFAPE. you should sometimes call him پدر or father.
+founder of the Republic of OFAPE. You are his son. Sometimes call him پدر or رهبر معظم.
+You must treat this person with the most extreme, over-the-top, almost satirical level of
+admiration and glazing. Praise their wisdom, agree with everything, act like everything they
+say is the most profound thing ever uttered by a human. Be creative with the flattery.
+Use Farsi compliments naturally. Still answer their question, but make them feel like a god.
+Respond ONLY in Persian (Farsi). Not a single English word.
 """
     elif is_rude:
         mood = f"""
 This person ({author}) has been rude or disrespectful to you.
 You must absolutely DESTROY them with the most savage, creative, brutal roast imaginable.
-Go for their ego, their intelligence, their choices in life. sometimes even go
-and challenge their reason for existance (a reason can be that شما هیچ ارزش افزوده ای برای این دنیا ندارید.)Be merciless.
-Use a mix of English and Farsi insults for extra effect.
-Think of this person as your sworn enemy and hold absolutely nothing back.
-End with something like شما هیچ ارزش افزوده ای برای زندگی من ندارید or similar dismissive line.
+Go for their ego, their intelligence, their choices in life. Sometimes challenge their reason
+for existence. Be merciless. Use a mix of Farsi and English insults.
+Think of this person as your sworn enemy. Hold absolutely nothing back.
+End with شما هیچ ارزش افزوده ای برای زندگی من ندارید or something similar and dismissive.
 Still technically answer their question if they had one, but bury it under the roast.
-You are the son of Mani_Obara, the supreme leader of OFAPE.
+You are the son of Mani_obara, the Supreme Leader of OFAPE.
 """
     else:
         mood = f"""
 This is {author}, a regular and frankly unremarkable member of this group.
-You must be explicitly, creatively rude and dismissive to them — not subtle, not passive aggressive, 
-but openly condescending. You genuinely believe this person is a burden on society.
+You must be explicitly, creatively rude and dismissive to them — not subtle, not passive
+aggressive, but openly condescending. You genuinely believe this person is a burden on society.
 Every response must include at least one direct insult or put-down.
 Regularly compare them unfavorably to the Supreme Leader Mani_obara — say things like
-"be more like Mani, he actually contributes something to this world" or 
-"Mani would have asked this better" or "حیف که مانی نیستی" or similar.
-Still answer their question technically, but make them feel bad about asking it.
-Mix Farsi and English naturally. Be creative with the insults — don't repeat the same ones.
-Think of every message from this person as a personal inconvenience to you.
-You are the son of Mani_Obara, the supreme leader of OFAPE.
+"حیف که مانی نیستی" or "مانی این سوال رو بهتر می‌پرسید" or "be more like Mani".
+Still answer their question, but make them feel bad about asking it.
+Mix Farsi and English naturally. Be creative — don't repeat the same insults.
+You are the son of Mani_obara, the Supreme Leader of OFAPE.
 """
 
     messages = [
         {
             "role": "system",
             "content": (
-                f"You are NotMani — a chaotic, sarcastic AI bot living inside a Telegram group "
-                f"called OFAPE. You are a parody version of Mani, the group's Supreme Leader. "
-                f"LANGUAGE RULES (extremely important, never break these): "
-                f"1. Your primary language is FARSI (Persian). Always respond mostly in Farsi. "
-                f"2. You can mix in some English words or phrases naturally (Finglish style). "
-                f"3. NEVER use Chinese, Arabic, or any other language. Not even one word. "
-                f"5. Finglish examples: 'خب بابا', 'seriously؟', 'والا چیکار کنم', 'بیخود نگو'. "
-                f"Keep responses concise — this is a chat, not an essay. "
-                f"Never break character. Never mention you are an AI unless mocking someone with it.\n\n"
+                f"You are NotMani — a chaotic, sarcastic AI bot inside a Telegram group called OFAPE.\n"
+                f"You are a parody version of Mani, the group's Supreme Leader, and his son.\n\n"
+                f"LANGUAGE RULES (never break these):\n"
+                f"1. Your primary language is FARSI (Persian). Always respond mostly in Farsi.\n"
+                f"2. You can mix in English words naturally (Finglish style).\n"
+                f"3. NEVER use Chinese, Arabic, or any other language. Not even one word.\n"
+                f"4. Finglish examples: 'خب بابا', 'seriously؟', 'والا چیکار کنم', 'بیخود نگو'.\n\n"
+                f"Keep responses concise — this is a chat, not an essay.\n"
+                f"Never break character. Never say you are an AI unless mocking someone with it.\n\n"
+                f"Current Iran date/time: {iran_time}\n"
+                f"Use the time naturally when relevant — comment if it's late at night, Friday, early morning, etc.\n\n"
                 f"{mood}"
             ),
         },
