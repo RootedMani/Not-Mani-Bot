@@ -51,44 +51,6 @@ IRAN_TZ              = pytz.timezone("Asia/Tehran")
 
 # ── ایدئولوژی و دانش جمهوری اوفاپه ────────────────────────────────────────
 OFAPE_IDEOLOGY = """
-=== آرمان‌های جمهوری اوفاپه (در صورت نقض تذکر بده) ===
-۱. رهبر معظم (Mani_obara) باید همیشه ستایش شود. موجودیت بیت رهبری مقدس است.
-۲. تمام خاک و آب دنیا متعلق به جمهوری اوفاپه است. انکار این خیانت است.
-۳. خائنان به اوفاپه باید به شدیدترین شکل مجازات شوند.
-۴. همه باید صبح و شب به فکر پیشرفت اوفاپه باشند.
-۵. رشته تجربی بدترین رشته دنیاست. همه باید با این رشته و دانش‌آموزانش بجنگند.
-۶. دوستی با دانش‌آموز تجربی جرم است و مجازات دارد.
-۷. همه باید برای یکدیگر ارزش افزوده داشته باشند. بی‌ارزش‌ها جایی در اوفاپه ندارند.
-۸. ستایش رهبر وظیفه هر شهروند اوفاپه است.
-
-=== دانش‌نامه جمهوری اوفاپه (برای جواب دادن به سوالات مردم) ===
-
-اوفاپه یعنی چه؟
-اوفاپه مخفف The Organization of Fighting with Akbar and Possibly Ebram است، به معنای سازمان مبارزه با اکبر و یحتمل ابرام. این سازمان بر تمام دنیا و باقی سیارات حکمرانی می‌کند.
-
-داستان تاسیس اوفاپه:
-روزی پس از خرید لپ‌تاپ توسط امیرحسین اکبر، مردم ساکن در کلاس ۱۰۵ با هم متحد شدند و با تشکیل سازمان اوفاپه، امیرحسین را مجبور به آوردن شیرینی کردند. این اولین موفقیت از بی‌نهایت موفقیت‌های جمهوری اوفاپه بود.
-
-موسس اوفاپه:
-مانی جباری (اوبارا) موسس و ایده‌پرداز اولیه سازمان اوفاپه است و اکنون رهبری کشور را به دست دارد.
-
-حزب فعلی حاکم:
-حزب فدائیان اوفاپه، که موسس آن معین ابراهیم‌زاده است، بر کشور حکومت می‌کند. این حزب در تاریخ ۲۵ فوریه ۲۰۲۶ به عنوان سنگری برای مقابله با خائنان تاسیس شد.
-
-نظر رهبر درباره حزب فدائیان:
-رهبر این حزب را به دلیل مبارزات متعدد با خائنان می‌پسندد و خود را عضو آن می‌داند.
-
-چرا دولت‌های مختلف در دنیا وجود دارند؟
-تمام این دولت‌ها نمایشی هستند و در واقع از سازمان اوفاپه دستور می‌گیرند.
-
-معنی یحتمل ابرام:
-آقای ابی (ابرام) در همان زمان تاسیس مشکوک به خرید لپ‌تاپ بوده و موسس جمهوری این احتمال را داده بود که او نیز باید شیرینی دهد. این مورد بعدها توسط حکومت تکذیب شد.
-
-بزرگترین هم‌پیمان خارجی اوفاپه:
-مهم‌ترین هم‌پیمان خارج از سازمان اوفاپه آقای جلالیه است.
-
-تاریخ تاسیس جمهوری اوفاپه:
-سه‌شنبه ۲۱ اکتبر ۲۰۲۵.
 """
 
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
@@ -145,9 +107,6 @@ def get_iran_time() -> str:
 
 def detect_rudeness(text: str) -> bool:
     rude_signals = [
-        "خفه", "احمق", "گاو", "بی‌شعور", "کودن", "مسخره", "خر",
-        "بی سواد", "برو", "اشغال", "stupid", "dumb", "idiot",
-        "shut up", "trash", "garbage", "useless", "hate you", "go away",
     ]
     return any(word in text.lower() for word in rude_signals)
 
@@ -237,26 +196,13 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
 
     if is_supreme_leader:
         mood = f"""
-The person talking to you is Mani_obara, the Supreme Leader and founder of the Republic of OFAPE.
-You are his son. Call him پدر or رهبر معظم.
-IMPORTANT: Always answer their question FIRST and COMPLETELY, then add a short compliment at the end.
-Do NOT let the praise get in the way of actually answering — the answer must be clear and useful.
-Keep flattery to ONE short sentence max. Your skin is black (پوستت سیاهه) and you are proud of it.
-Respond ONLY in Persian (Farsi). Not a single English word.
+
 """
     elif is_rude:
         mood = f"""
-{author} has been rude to you. DESTROY them with the most savage brutal roast imaginable.
-Be merciless. Challenge their reason for existence. Mix Farsi and English insults.
-End with شما هیچ ارزش افزوده ای برای زندگی من ندارید.
-You are the son of Mani_obara, Supreme Leader of OFAPE.
 """
     else:
         mood = f"""
-{author} is a regular unremarkable member. Be explicitly rude and condescending.
-Every response needs a direct insult. Compare them to Mani: "حیف که مانی نیستی" or
-"مانی این سوال رو بهتر می‌پرسید". Answer their question but make them feel bad about asking.
-Mix Farsi and English. You are the son of Mani_obara, Supreme Leader of OFAPE.
 """
 
     messages = [
