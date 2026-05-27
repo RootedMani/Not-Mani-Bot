@@ -1,10 +1,10 @@
 """
-Web wrapper for Render free tier
-Runs the bot in a thread + a tiny HTTP server to keep the service alive
+Web wrapper for Render free tier - Python 3.14 compatible
 """
 import threading
 import os
 import sys
+import asyncio
 import logging
 
 logging.basicConfig(
@@ -31,14 +31,18 @@ def run_web():
 
 if __name__ == "__main__":
     try:
-        # Start web server in background
+        # Web server in background thread
         web_thread = threading.Thread(target=run_web, daemon=True)
         web_thread.start()
         logger.info("Web server started, launching bot...")
 
-        # Import and run bot
+        # Create event loop explicitly for Python 3.14
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
         import bot as telegram_bot
         telegram_bot.main()
+
     except Exception as e:
         logger.error(f"Fatal error: {e}", exc_info=True)
         sys.exit(1)
