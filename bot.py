@@ -1,17 +1,16 @@
 """
-Telegram Group Bot — NotMani
-=============================
-- Kill switch: توی Railway متغیر KILL_SWITCH=true بذار تا فوری خاموش بشه
-- Blacklist: USER_BLACKLIST رو با آیدی عددی تلگرام پر کن
-- Rate limit: هر کاربر max 4 پیام در 60 ثانیه
+Telegram Group Bot
+==================
+- Kill switch: set KILL_SWITCH=true in env to disable all responses
+- Blacklist: add numeric Telegram user IDs to BLACKLISTED_USER_IDS
+- Rate limit: max 4 messages per 60 seconds per user
 """
 
 import os
 import logging
 import asyncio
 from collections import deque, defaultdict
-from datetime import datetime
-import pytz
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -30,28 +29,19 @@ TELEGRAM_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 GROQ_API_KEY   = os.environ["GROQ_API_KEY"]
 
 # ── Kill Switch ───────────────────────────────────────────────────────────────
-# توی Railway متغیر KILL_SWITCH=true بذار تا بات هیچ جوابی نده
-# برای روشن کردن دوباره مقدارش رو false کن یا حذفش کن
 KILL_SWITCH = os.environ.get("KILL_SWITCH", "false").lower() == "true"
 
 # ── Blacklist ─────────────────────────────────────────────────────────────────
-# آیدی عددی تلگرام کاربرهایی که باید کاملاً بلاک بشن
-# مثال: {123456789, 987654321}
-# آیدی عددی رو از لاگ Railway بخون — خط [Chat XXXXXXX] user_id هست
+# Add numeric Telegram user IDs here to block them completely
+# Example: {123456789, 987654321}
 BLACKLISTED_USER_IDS: set[int] = set()
 
 # ── Settings ──────────────────────────────────────────────────────────────────
-MODEL                = "openai/gpt-oss-120b"
-FALLBACK_MODEL       = "llama-3.3-70b-versatile"
-RAW_BUFFER_SIZE      = 60
-HIGHLIGHT_INTERVAL   = 25
-MAX_HIGHLIGHTS_KEPT  = 12
-SUPREME_LEADER_USERNAME = "Mani_obara"
-IRAN_TZ              = pytz.timezone("Asia/Tehran")
-
-# ── ایدئولوژی و دانش جمهوری اوفاپه ────────────────────────────────────────
-OFAPE_IDEOLOGY = """
-"""
+MODEL               = "llama-3.3-70b-versatile"
+FALLBACK_MODEL      = "llama-3.1-8b-instant"
+RAW_BUFFER_SIZE     = 60
+HIGHLIGHT_INTERVAL  = 25
+MAX_HIGHLIGHTS_KEPT = 12
 
 # ── Rate Limiting ─────────────────────────────────────────────────────────────
 RATE_LIMIT_MESSAGES = 4    # max messages per window
@@ -80,9 +70,9 @@ chat_state: dict[int, dict] = {}
 def get_state(chat_id: int) -> dict:
     if chat_id not in chat_state:
         chat_state[chat_id] = {
-            "buffer":     deque(maxlen=RAW_BUFFER_SIZE),
+            "buffer":    deque(maxlen=RAW_BUFFER_SIZE),
             "highlights": [],
-            "msg_count":  0,
+            "msg_count": 0,
         }
     return chat_state[chat_id]
 
@@ -95,34 +85,16 @@ def format_msg(update: Update) -> str:
     return f"[{time}] {name}: {text}"
 
 
-def get_iran_time() -> str:
-    now = datetime.now(IRAN_TZ)
-    day_fa = {
-        "Monday": "دوشنبه", "Tuesday": "سه‌شنبه", "Wednesday": "چهارشنبه",
-        "Thursday": "پنج‌شنبه", "Friday": "جمعه", "Saturday": "شنبه", "Sunday": "یکشنبه",
-    }
-    day = day_fa.get(now.strftime("%A"), now.strftime("%A"))
-    return f"{day} ساعت {now.strftime('%H:%M')}"
-
-
-def detect_rudeness(text: str) -> bool:
-    rude_signals = [
-    ]
-    return any(word in text.lower() for word in rude_signals)
-
-
 def is_rate_limited(user_id: int) -> bool:
-    """Returns True if user is spamming — silently ignore them"""
-    now   = datetime.now(IRAN_TZ).timestamp()
+    """Returns True if the user is sending too fast — silently ignore them."""
+    now = datetime.now(timezone.utc).timestamp()
 
-    # Check minimum gap between messages (anti rapid-fire spam)
     last = user_last_message.get(user_id, 0)
     if now - last < MIN_GAP_SECONDS:
         logger.info(f"User {user_id} sending too fast ({now - last:.1f}s gap) — ignored")
         return True
     user_last_message[user_id] = now
 
-    # Check total messages in the time window
     times = user_message_times[user_id]
     while times and now - times[0] > RATE_LIMIT_WINDOW:
         times.popleft()
@@ -142,7 +114,7 @@ def _chat(messages: list[dict]) -> str:
                 model=attempt_model,
                 messages=messages,
                 max_tokens=2048,
-                temperature=0.9,
+                temperature=0.7,
             )
             return response.choices[0].message.content.strip()
         except Exception as e:
@@ -153,8 +125,8 @@ def _chat(messages: list[dict]) -> str:
 
 
 async def compress_highlights(chat_id: int) -> None:
-    state        = get_state(chat_id)
-    buffer       = list(state["buffer"])
+    state = get_state(chat_id)
+    buffer = list(state["buffer"])
     if not buffer:
         return
     conversation = "\n".join(buffer)
@@ -170,7 +142,7 @@ async def compress_highlights(chat_id: int) -> None:
         {"role": "user", "content": f"Chat:\n\n{conversation}\n\nHighlights:"},
     ]
     try:
-        result  = await asyncio.to_thread(_chat, messages)
+        result = await asyncio.to_thread(_chat, messages)
         bullets = [l.strip() for l in result.splitlines() if l.strip()]
         state["highlights"].extend(bullets)
         state["highlights"] = state["highlights"][-MAX_HIGHLIGHTS_KEPT:]
@@ -179,41 +151,20 @@ async def compress_highlights(chat_id: int) -> None:
         logger.warning(f"[Chat {chat_id}] Highlight compression failed: {e}")
 
 
-async def ask_llm(user_text: str, author: str, username: str, highlights: list[str]) -> str:
+async def ask_llm(user_text: str, author: str, highlights: list[str]) -> str:
     if highlights:
-        bullets        = "\n".join(f"  • {h}" for h in highlights)
-        memory_section = f"Recent highlights:\n{bullets}\n\n"
+        bullets = "\n".join(f"  • {h}" for h in highlights)
+        memory_section = f"Recent conversation highlights:\n{bullets}\n\n"
     else:
         memory_section = ""
-
-    iran_time         = get_iran_time()
-    clean_username    = username.strip().lstrip("@").lower()
-    clean_leader      = SUPREME_LEADER_USERNAME.strip().lstrip("@").lower()
-    is_supreme_leader = bool(clean_username and clean_username == clean_leader)
-    is_rude           = detect_rudeness(user_text)
-
-    logger.info(f"Username: '{clean_username}' | leader match: {is_supreme_leader}")
-
-    if is_supreme_leader:
-        mood = f"""
-
-"""
-    elif is_rude:
-        mood = f"""
-"""
-    else:
-        mood = f"""
-"""
 
     messages = [
         {
             "role": "system",
             "content": (
-                f"You are NotMani (نات‌مانی) — chaotic sarcastic AI bot in Telegram group OFAPE.\n"                 f"{OFAPE_IDEOLOGY}\n"
-                f"LANGUAGE: Respond in Farsi. Mix some English (Finglish). NEVER use Chinese or Arabic.\n"
-                f"Keep responses SHORT like a real chat message — max 2-3 sentences. No essays, no lists, no long paragraphs. Talk like a human texting. Never break character.\n"
-                f"Current Iran time: {iran_time}\n\n"
-                f"{mood}"
+                "You are a helpful AI assistant in a Telegram group chat. "
+                "Be concise and conversational — keep replies short, like a real chat message. "
+                "Answer in the same language the user writes in."
             ),
         },
         {
@@ -226,7 +177,7 @@ async def ask_llm(user_text: str, author: str, username: str, highlights: list[s
         return await asyncio.to_thread(_chat, messages)
     except Exception as e:
         logger.error(f"LLM call failed: {e}")
-        return "خوابم میاد حال جواب دادن ندارم بعدا پیام بده."
+        return "Sorry, I'm having trouble responding right now. Please try again."
 
 
 # ── Telegram handler ──────────────────────────────────────────────────────────
@@ -240,30 +191,28 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat_id = update.effective_chat.id
     bot     = context.bot
 
-    # ── KILL SWITCH — اگه فعاله هیچ جوابی نده ─────────────────────────────
     if KILL_SWITCH:
         logger.info("Kill switch active — ignoring all messages")
         return
 
-    # ── BLACKLIST — کاربر بلاک شده ────────────────────────────────────────
     if user.id in BLACKLISTED_USER_IDS:
         logger.info(f"Blocked user {user.id} tried to interact")
         return
 
     state = get_state(chat_id)
 
-    # همیشه پیام رو توی buffer ذخیره کن
+    # Always store the message in the buffer
     state["buffer"].append(format_msg(update))
     state["msg_count"] += 1
 
     if state["msg_count"] % HIGHLIGHT_INTERVAL == 0:
         asyncio.create_task(compress_highlights(chat_id))
 
-    # چک کن بات trigger شده یا نه
-    reply_to        = message.reply_to_message
-    text_content    = message.text or message.caption or ""
-    is_private      = update.effective_chat.type == "private"
-    is_mentioned    = any(
+    # Check if the bot was triggered
+    reply_to     = message.reply_to_message
+    text_content = message.text or message.caption or ""
+    is_private   = update.effective_chat.type == "private"
+    is_mentioned = any(
         entity.type == "mention" and
         text_content[entity.offset:entity.offset + entity.length].lstrip("@").lower() == bot.username.lower()
         for entity in (message.entities or [])
@@ -275,25 +224,20 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
          any(u.id == bot.id for u in reply_to.new_chat_members))
     )
 
-    bot_triggered = is_private or is_mentioned or is_reply_to_bot
-
-    if not bot_triggered:
+    if not (is_private or is_mentioned or is_reply_to_bot):
         return
 
-    # ── RATE LIMIT — سکوت کامل، هیچ جوابی نده ────────────────────────────
     if is_rate_limited(user.id):
         logger.info(f"Rate limited user {user.id} (@{user.username}) — silent ignore")
         return
 
-    # جواب بده
-    author   = user.full_name or user.username or "Someone"
-    username = user.username or ""
-    text     = message.text or message.caption
+    author = user.full_name or user.username or "Someone"
+    text   = message.text or message.caption
 
-    logger.info(f"[Chat {chat_id}] {author} (@{username}) id={user.id} → bot: {text[:80]}")
+    logger.info(f"[Chat {chat_id}] {author} (@{user.username}) id={user.id} → {text[:80]}")
 
     await bot.send_chat_action(chat_id=chat_id, action="typing")
-    reply = await ask_llm(text, author, username, state["highlights"])
+    reply = await ask_llm(text, author, state["highlights"])
     await message.reply_text(reply)
 
 
@@ -306,7 +250,7 @@ def main() -> None:
     app = Application.builder().token(TELEGRAM_TOKEN).build()
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logger.info("✅ NotMani is online. الله اکبر.")
+    logger.info("✅ Bot is online.")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
